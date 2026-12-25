@@ -425,3 +425,23 @@ GitHub: [@sancheti17](https://github.com/sancheti17)
 ---
 
 *This project is developed as a data engineering solution focused on reliable weather data acquisition, processing, geospatial aggregation, forecast version management and analytical data products.*
+
+## Assignment reproducibility additions
+
+The repository includes scripts to prepare versioned geoBoundaries ADM1/ADM2
+inputs, generate deterministic revision/late-arrival scenario examples, and
+build analytical summaries from real Gold outputs.
+
+```bash
+python scripts/download_boundaries.py
+python scripts/run_scenarios.py
+python -m india_weather.pipeline --strict
+python scripts/build_analytics.py
+pytest -q
+```
+
+See [Assignment completion guide](docs/ASSIGNMENT_COMPLETION.md). Scenario CSVs
+are explicitly synthetic demonstrations, not observed weather. Actual ERA5/GFS
+Bronze samples must be acquired from the providers; ERA5 requires user-supplied
+Copernicus CDS credentials. Boundary files are generated locally and include a
+provenance/checksum manifest.
