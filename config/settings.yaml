@@ -39,9 +39,24 @@ sources:
     provider: "copernicus_cds"
     dataset: "reanalysis-era5-single-levels"
     product_type: "reanalysis"        # ERA5T (preliminary) may be served automatically for recent dates
+    url: "https://cds.climate.copernicus.eu/api"  # public CDS API endpoint; credentials come from ~/.cdsapirc or .env
     format: "netcdf"
+    data_format: "netcdf"             # current CDS API key (legacy API uses `format`)
+    download_format: "unarchived"     # avoid zip wrapper; direct NetCDF in Bronze layer
     grid_resolution_deg: 0.25
-    # Variables mapped to the power-demand/supply use case (see README for mapping).
+    grid: [0.25, 0.25]                # [lat, lon] degrees; omitted if null
+    area_order: ["north", "west", "south", "east"]  # CDS `area` order
+    ingestion:
+      chunk_by_day: true              # one CDS request per day x state (bounded queue time)
+      max_retries: 4
+      backoff_seconds: 5
+      backoff_multiplier: 2.0
+      max_backoff_seconds: 60
+      validate_netcdf_variables: true # fail loudly if CDS omits a required variable
+      final_lag_days: 90              # ~2-3 months until ERA5T -> final ERA5
+      preliminary_lag_days: 5         # typical ERA5 near-real-time latency
+    # Required hourly ERA5 single-level variables (official CDS names).
+    # Extra configured variables (e.g. gust, pressure) are included when supported.
     variables:
       - "2m_temperature"
       - "2m_dewpoint_temperature"
