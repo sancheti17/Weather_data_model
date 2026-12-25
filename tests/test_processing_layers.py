@@ -2,7 +2,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from india_weather.processing.normalize import finalize_era5_accumulations, interpolate_point_weather
+from india_weather.processing.normalize import finalize_era5_accumulations, interpolate_point_weather, _step_range_hours
 from india_weather.processing.aggregate import aggregate_to_districts
 from india_weather.processing.selection import select_forecast_latest_as_of, select_reanalysis_best
 
@@ -67,3 +67,10 @@ def test_bilinear_point_interpolation():
     ])
     result=interpolate_point_weather(grid,latitude=10.5,longitude=70.5)
     assert result.iloc[0].t2m_c==pytest.approx(91.0)
+
+
+def test_gfs_period_accumulation_duration_parser():
+    assert _step_range_hours("114-120") == 6
+    assert _step_range_hours("0-3") == 3
+    assert _step_range_hours("120-120") is None
+    assert _step_range_hours("unknown") is None
