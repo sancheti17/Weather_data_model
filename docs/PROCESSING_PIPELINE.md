@@ -73,8 +73,10 @@ the best-available view without destroying the preliminary record.
 - GFS precipitation and radiation are decoded from the selected GRIB statistical
   messages. Validate the provider's `stepRange`/statistical interval semantics
   against the exact downloaded cycle before treating them as hourly increments
-  or means. The current Silver converter preserves decoded GFS APCP/DSWRF
-  values as the provider message values; it does not infer undocumented intervals.
+  or means. Silver converts GFS APCP period accumulations from kg m-2 (= mm) to an
+  average mm/hour using the GRIB `stepRange` duration. It fails closed when
+  that duration is absent. GFS DSWRF remains the provider's averaged W m-2
+  flux and is never divided by 3600.
 - Forecast and reanalysis values are model products, not station observations.
   The 0.25-degree grid smooths coastal gradients and complex Himalayan terrain.
 - A complete multi-run backfill can be large. Use the configured run/lead plan
