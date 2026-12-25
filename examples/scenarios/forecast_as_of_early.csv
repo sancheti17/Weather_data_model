@@ -1,0 +1,2 @@
+geo_type,geo_id,valid_time_utc,product,run_time_utc,lead_hours,ingested_at_utc,t2m_c,as_of_utc
+state,MH,2026-04-03T00:00:00+00:00,forecast,2026-04-02T00:00:00+00:00,24,2026-04-02T01:00:00+00:00,31.0,2026-04-02T12:00Z

@@ -1,0 +1,9 @@
+{
+  "status": "success",
+  "synthetic_fixture_only": true,
+  "reanalysis_versions_retained": 2,
+  "best_reanalysis_version": "era5_final",
+  "early_selected_run": "2026-04-02 00:00:00+00:00",
+  "late_selected_run": "2026-04-02 00:00:00+00:00",
+  "note": "A late-arriving older run is retained in history but does not replace the newer eligible run."
+}
