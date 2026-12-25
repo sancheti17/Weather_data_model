@@ -12,7 +12,7 @@ GFS_NAMES={"2t":"t2m_k","2d":"td2m_k","2r":"rh_pct","10u":"u10_ms","10v":"v10_ms
 
 def _step_range_hours(step_range):
     """Return duration encoded by a GRIB stepRange such as '114-120'."""
-    match=re.search(r'(\\d+)\\s*-\\s*(\\d+)',str(step_range or ''))
+    match=re.search(r'(\d+)\s*-\s*(\d+)',str(step_range or ''))
     if not match: return None
     start,end=int(match.group(1)),int(match.group(2))
     return end-start if end>start else None
