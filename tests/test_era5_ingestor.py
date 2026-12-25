@@ -68,7 +68,7 @@ class FakeCDSClient:
         if self.fail_times > 0:
             self.fail_times -= 1
             raise self.error
-        returned_variables = self.variables or list(request["variables"])
+        returned_variables = self.variables or list(request["variable"])
         write_netcdf(Path(target), [v for v in returned_variables if v not in self.omit], self.attrs)
         return {"request_id": "fake-cds-request-id"}
 
@@ -119,7 +119,7 @@ def test_build_request_uses_official_cds_names(inh, read_settings):
     assert req["download_format"] == "unarchived"
     assert "format" not in req  # current CDS key only
     assert req["area"] == [22.10, 72.60, 15.60, 80.90]  # N, W, S, E
-    assert set(REQUIRED_ERA5_VARIABLES).issubset(req["variables"])
+    assert set(REQUIRED_ERA5_VARIABLES).issubset(req["variable"])
     assert req["year"] == ["2026"]
     assert req["month"] == ["04"]
     assert len(req["day"]) == 7
