@@ -35,7 +35,7 @@ def test_area_weighted_aggregate_and_vector_wind():
         "source_cell_count":2,"agg_method":"area_weighted","coverage_fraction":1.0}}}
     result=aggregate_to_districts(grid=grid,weights=weights)
     assert result.iloc[0].t2m_c==pytest.approx(23.0)
-    assert result.iloc[0].wind10m_ms==pytest.approx(3.25)
+    assert result.iloc[0].wind10m_ms==pytest.approx((0.75**2 + 3.0**2)**0.5)
 
 
 def test_forecast_selection_respects_as_of_and_late_run():
