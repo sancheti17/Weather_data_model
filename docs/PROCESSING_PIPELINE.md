@@ -95,3 +95,32 @@ the best-available view without destroying the preliminary record.
 
 These are processing-layer behaviors. A full live correction/late-file
 demonstration still requires real provider artifacts and matching sidecars.
+
+
+## Assignment deliverables added
+
+Prepare boundaries (ADM1/ADM2) and record source/licence/version/checksums:
+
+```bash
+python scripts/download_boundaries.py
+```
+
+Run deterministic correction and late-arrival scenarios (the generated values
+are explicitly synthetic fixtures, not weather data):
+
+```bash
+python scripts/run_scenarios.py
+```
+
+After a successful real-data pipeline run, generate assignment analytics:
+
+```bash
+python scripts/build_analytics.py
+```
+
+See [ASSIGNMENT_COMPLETION.md](ASSIGNMENT_COMPLETION.md) for a clean-checkout
+walkthrough, expected outputs, provider credentials and the remaining live-data
+requirements. The project does not commit live ERA5/GFS payloads: ERA5 requires
+the operator's CDS credentials, and raw weather files are large. Preserve
+representative provider samples with their original sidecars and manifests in a
+versioned release artifact when available.
