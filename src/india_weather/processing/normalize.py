@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from india_weather.utils.exceptions import ProcessingError
 
-ERA_NAMES={"2m_temperature":"t2m_k","2m_dewpoint_temperature":"td2m_k","10m_u_component_of_wind":"u10_ms","10m_v_component_of_wind":"v10_ms","100m_u_component_of_wind":"u100_ms","100m_v_component_of_wind":"v100_ms","instantaneous_10m_wind_gust":"gust_ms","total_precipitation":"_tp_m","surface_solar_radiation_downwards":"_ssrd_jm2","total_cloud_cover":"_tcc_frac","mean_sea_level_pressure":"_msl_pa"}
+ERA_NAMES={"2m_temperature":"t2m_k","2m_dewpoint_temperature":"td2m_k","10m_u_component_of_wind":"u10_ms","10m_v_component_of_wind":"v10_ms","100m_u_component_of_wind":"u100_ms","100m_v_component_of_wind":"v100_ms","instantaneous_10m_wind_gust":"gust_ms","total_precipitation":"_tp_accum_m","surface_solar_radiation_downwards":"_ssrd_accum_jm2","total_cloud_cover":"_tcc_frac","mean_sea_level_pressure":"_msl_pa"}
 GFS_NAMES={"2t":"t2m_k","2d":"td2m_k","2r":"rh_pct","10u":"u10_ms","10v":"v10_ms","u":"u100_ms","v":"v100_ms","100u":"u100_ms","100v":"v100_ms","gust":"gust_ms","tp":"precip_mm","sdswrf":"ssrd_wm2","avg_sdswrf":"ssrd_wm2","tcc":"tcc_pct","prmsl":"_msl_pa"}
 
 def _rh(t,td):
@@ -63,7 +63,7 @@ def finalize_era5_accumulations(frame):
     sort=[c for c in ["source","version","lat","lon","valid_time_utc"] if c in frame]
     d=frame.drop_duplicates(dkeys,keep="last").sort_values(sort).copy()
     groups=[c for c in ["source","version","lat","lon"] if c in d]
-    for col,out,scale in [("_tp_m","precip_mm",1000),("_ssrd_jm2","ssrd_wm2",1/3600)]:
+    for col,out,scale in [("_tp_accum_m","precip_mm",1000),("_ssrd_accum_jm2","ssrd_wm2",1/3600)]:
         if col not in d: continue
         delta=d.groupby(groups,dropna=False)[col].diff()
         first=d.groupby(groups,dropna=False).cumcount().eq(0)
