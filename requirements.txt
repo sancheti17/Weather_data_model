@@ -1,0 +1,33 @@
+# India Weather Intelligence Platform - runtime dependencies
+# Python 3.10+
+
+# Config
+PyYAML>=6.0.1
+
+# Data handling
+numpy>=1.26
+pandas>=2.1
+xarray>=2024.1.0
+
+# Gridded weather formats (ERA5 NetCDF, GFS GRIB2)
+netCDF4>=1.6.5
+cfgrib>=0.9.10.4
+eccodes>=1.7.0
+
+# Geospatial / district-state aggregation
+geopandas>=0.14
+shapely>=2.0
+pyproj>=3.6
+
+# ERA5 acquisition (Copernicus CDS)
+cdsapi>=0.7.0
+
+# HTTP / GFS downloads
+requests>=2.31
+
+# Storage / query (local, columnar)
+pyarrow>=15.0
+
+# Optional (recommended for local dev / notebooks)
+# duckdb>=1.0.0
+# python-dotenv>=1.0.1
