@@ -634,7 +634,7 @@ class ERA5Ingestor:
                 "hours": int((end - start).total_seconds() // 3600) + 1,
             },
             "request": dict(request),
-            "variables": report["variables"] or list(request["variables"]),
+            "variables": report["variables"] or list(request["variable"]),
             "version": version,
             "version_source": version_source,
             "acquisition_time_utc": acquired,
