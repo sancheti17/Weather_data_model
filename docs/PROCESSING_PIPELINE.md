@@ -42,7 +42,13 @@ artifacts retain their grid coordinate vectors and geometry identifiers.
 
 The point helper `interpolate_point_weather` provides bilinear interpolation on
 the four surrounding grid nodes (with edge clamping when a point lies outside
-the grid extent). It operates on an in-memory Silver grid DataFrame.
+the grid extent). The CLI can persist a point extract after the pipeline run:
+
+```bash
+india-weather --skip-ingest --point-lat 19.0760 --point-lon 72.8777
+```
+
+It writes a point-specific Parquet file under `data/processed/gold/`.
 
 ## Selection and revisions
 
