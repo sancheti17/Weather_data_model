@@ -92,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
                 target, sidecar, _ = ingestor._target_paths(
                     state, request, win_start, win_end, version=version
                 )
-                report, meta = inspect(target, sidecar, request["variables"])
+                report, meta = inspect(target, sidecar, request["variable"])
                 candidates.append((version, target, sidecar, report, meta))
 
             # Prefer the configured version when present and valid; fall back to
