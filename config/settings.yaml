@@ -22,9 +22,13 @@ scope:
       lgd_state_code: "11"
       bbox: { north: 28.15, west: 88.00, south: 27.00, east: 88.95 }
 
-  # 7-day analysis window (inclusive of start/end hours). Example window;
-  # change as needed. Format: ISO-8601 UTC.
+  # 7-day analysis window (inclusive of start/end hours = 168 hourly slots).
+  # Dates are calendar dates (YYYY-MM-DD); *_utc are ISO-8601 UTC timestamps.
+  # Override via WEATHER_START_DATE / WEATHER_END_DATE or
+  # WEATHER_START_UTC / WEATHER_END_UTC environment variables.
   time_window:
+    start_date: "2026-04-01"
+    end_date: "2026-04-07"
     start_utc: "2026-04-01T00:00:00Z"
     end_utc: "2026-04-07T23:00:00Z"
     frequency: "1h"
@@ -87,6 +91,50 @@ sources:
     endpoints:
       nomads_filter: "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
       aws_s3_bucket: "noaa-gfs-bdp-pds"
+
+# Canonical target weather model: variable -> source field mapping + target unit.
+# All processing modules should normalize raw ERA5/GFS fields to these units.
+weather_variables:
+  temperature_2m:
+    description: "Near-surface air temperature"
+    target_unit: "celsius"
+    era5: "2m_temperature"
+    gfs: "TMP"
+  dewpoint_2m:
+    description: "Near-surface dewpoint temperature"
+    target_unit: "celsius"
+    era5: "2m_dewpoint_temperature"
+    gfs: "DPT"
+  relative_humidity:
+    description: "Atmospheric moisture level"
+    target_unit: "percent"
+    era5: ["2m_temperature", "2m_dewpoint_temperature"]  # derived (Magnus)
+    gfs: "RH"
+  wind_speed_10m:
+    description: "Near-surface wind speed"
+    target_unit: "m/s"
+    era5: ["10m_u_component_of_wind", "10m_v_component_of_wind"]
+    gfs: ["UGRD", "VGRD"]  # 10 m above ground
+  wind_speed_100m:
+    description: "Wind speed at 100 metres"
+    target_unit: "m/s"
+    era5: ["100m_u_component_of_wind", "100m_v_component_of_wind"]
+    gfs: ["UGRD", "VGRD"]  # 100 m above ground
+  precipitation:
+    description: "Precipitation amount"
+    target_unit: "mm/hour"
+    era5: "total_precipitation"
+    gfs: "APCP"
+  cloud_cover:
+    description: "Cloud coverage"
+    target_unit: "percent"
+    era5: "total_cloud_cover"  # 0-1 fraction -> percent
+    gfs: "TCDC"                # percent
+  ghi:
+    description: "Global Horizontal Irradiance"
+    target_unit: "W/m^2"
+    era5: "surface_solar_radiation_downwards"
+    gfs: "DSWRF"
 
 geography:
   # Public district/state boundaries (DataMeet / LGD-aligned GeoJSON recommended).
