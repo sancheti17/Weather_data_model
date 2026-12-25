@@ -98,7 +98,7 @@ def test_era5_native_short_names_normalize_to_canonical_fields(tmp_path):
     frame=normalize_era5(path)
     assert frame.t2m_c.iloc[0]==pytest.approx(20.0)
     assert frame.rh_pct.iloc[0]>0
-    assert frame._tp_accum_m.iloc[1]==pytest.approx(0.003)
+    assert frame["_tp_accum_m"].iloc[1]==pytest.approx(0.003)
     assert frame.wind10m_ms.iloc[0]==pytest.approx(5.0)
     assert frame.tcc_pct.iloc[0]==pytest.approx(50.0)
     assert frame.msl_hpa.iloc[0]==pytest.approx(1013.25)
