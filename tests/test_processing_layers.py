@@ -2,7 +2,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from india_weather.processing.normalize import finalize_era5_accumulations, interpolate_point_weather, _step_range_hours
+from india_weather.processing.normalize import finalize_era5_accumulations, interpolate_point_weather, normalize_era5, _step_range_hours
 from india_weather.processing.aggregate import aggregate_to_districts
 from india_weather.processing.selection import select_forecast_latest_as_of, select_reanalysis_best
 
@@ -74,3 +74,31 @@ def test_gfs_period_accumulation_duration_parser():
     assert _step_range_hours("0-3") == 3
     assert _step_range_hours("120-120") is None
     assert _step_range_hours("unknown") is None
+
+
+def test_era5_native_short_names_normalize_to_canonical_fields(tmp_path):
+    import numpy as np
+    import xarray as xr
+    times=pd.date_range("2026-04-01",periods=2,freq="h")
+    ds=xr.Dataset(
+        {
+            "t2m":(("valid_time","latitude","longitude"),np.full((2,1,1),293.15)),
+            "d2m":(("valid_time","latitude","longitude"),np.full((2,1,1),283.15)),
+            "tp":(("valid_time","latitude","longitude"),np.array([[[0.001]],[[0.003]]])),
+            "ssrd":(("valid_time","latitude","longitude"),np.array([[[3600.]],[[7200.]]])),
+            "u10":(("valid_time","latitude","longitude"),np.full((2,1,1),3.0)),
+            "v10":(("valid_time","latitude","longitude"),np.full((2,1,1),4.0)),
+            "tcc":(("valid_time","latitude","longitude"),np.full((2,1,1),0.5)),
+            "msl":(("valid_time","latitude","longitude"),np.full((2,1,1),101325.0)),
+        },
+        coords={"valid_time":times,"latitude":[20.0],"longitude":[75.0]},
+    )
+    path=tmp_path/"era5.nc"
+    ds.to_netcdf(path)
+    frame=normalize_era5(path)
+    assert frame.t2m_c.iloc[0]==pytest.approx(20.0)
+    assert frame.rh_pct.iloc[0]>0
+    assert frame._tp_accum_m.iloc[1]==pytest.approx(0.003)
+    assert frame.wind10m_ms.iloc[0]==pytest.approx(5.0)
+    assert frame.tcc_pct.iloc[0]==pytest.approx(50.0)
+    assert frame.msl_hpa.iloc[0]==pytest.approx(1013.25)
