@@ -325,7 +325,7 @@ source venv/bin/activate
 ### 3. Install Dependencies
 
 ```bash
-pip install -r requirements.txt
+pip install -e .
 ```
 
 ### 4. Configure Data Sources
@@ -339,10 +339,16 @@ Keep API credentials and configuration secrets outside version control.
 Use the project's configured entry point to execute ingestion, processing, validation and aggregation.
 
 ```bash
-python main.py
+india-weather
 ```
 
-*Adjust the execution command if the repository uses separate ingestion and processing scripts.*
+To rebuild Silver and Gold from existing Bronze artifacts without provider calls:
+
+```bash
+india-weather --skip-ingest
+```
+
+Use `india-weather --strict` to fail if any planned GFS resource is unavailable. See [`docs/PROCESSING_PIPELINE.md`](docs/PROCESSING_PIPELINE.md) for processing details and correction/late-run demonstrations.
 
 ## 📊 Analytical Use Cases
 
@@ -379,6 +385,8 @@ Forecast accuracy can be analyzed by district, forecast lead time and initializa
 - Weather-based demand forecasting features.
 
 ## 🧪 Testing and Reproducibility
+
+Run the unit suite with `pytest -q`. GitHub Actions runs the same suite on pushes and pull requests. The processing implementation and repeatable correction/late-run walkthrough are described in [`docs/PROCESSING_PIPELINE.md`](docs/PROCESSING_PIPELINE.md).
 
 The pipeline should be validated through reproducible test scenarios:
 
