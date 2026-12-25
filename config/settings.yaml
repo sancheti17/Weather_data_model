@@ -82,29 +82,51 @@ sources:
     product: "gfs_0p25"
     format: "grib2"
     grid_resolution_deg: 0.25
-    # Forecast cycles (UTC) to capture "forecast at the time".
+    # Forecast cycles (UTC) published by NOAA for GFS 0.25.
     cycles_utc: [0, 6, 12, 18]
-    # Hourly forecast steps to fetch per run (cover the 7-day window).
+    # Verified GFS 0.25 output cadence: hourly f000-f120, 3-hourly f123-f240
+    # (f121/f122 are not produced by NOAA).
     forecast_hours:
       start: 0
-      end: 168
+      end: 120
       step: 1
-    # Subset of variables (GRIB short names / levels) relevant to power.
+      extended_end: 240
+      extended_step: 3
+    ingestion:
+      # At least one 00 UTC run per day; set [0, 6, 12, 18] for all cycles.
+      cycles_utc: [0]
+      pre_run_days: 3                # start 3 days before the 7-day window
+      min_lead_hours: 72             # >= 3 days ahead from every collected run
+      cover_target_plus_min_lead: true
+      max_lead_hours: 240
+      backend: "auto"                # auto | nomads | aws_s3
+      nomads_retention_days: 10      # NOMADS GRIB filter serves only recent cycles
+      crop_to_bbox: true             # spatially subset GRIB2 to each state bbox
+      max_retries: 4
+      backoff_seconds: 3.0
+      backoff_multiplier: 2.0
+      max_backoff_seconds: 60.0
+      timeout_seconds: 120
+      validate_grib_messages: true
+    # Verified against real NOAA GFS 0.25 GRIB2 files (2026-04-01 and 2026-12-25).
+    # `name` is the NOMADS filter / .idx ABI name; `short_name` is the ecCodes name.
+    # `statistic` selects which of NOAA's duplicate/period messages to ingest.
     variables:
-      - { name: "TMP", level: "2 m above ground" }
-      - { name: "DPT", level: "2 m above ground" }
-      - { name: "RH",  level: "2 m above ground" }
-      - { name: "UGRD", level: "10 m above ground" }
-      - { name: "VGRD", level: "10 m above ground" }
-      - { name: "UGRD", level: "100 m above ground" }
-      - { name: "VGRD", level: "100 m above ground" }
-      - { name: "GUST", level: "surface" }
-      - { name: "APCP", level: "surface" }
-      - { name: "DSWRF", level: "surface" }
-      - { name: "TCDC", level: "entire atmosphere" }
-      - { name: "PRMSL", level: "mean sea level" }
+      - { name: "TMP",   level: "2 m above ground",   short_name: "2t",     statistic: "instant",      units: "K" }
+      - { name: "DPT",   level: "2 m above ground",   short_name: "2d",     statistic: "instant",      units: "K" }
+      - { name: "RH",    level: "2 m above ground",   short_name: "2r",     statistic: "instant",      units: "%" }
+      - { name: "UGRD",  level: "10 m above ground",  short_name: "10u",    statistic: "instant",      units: "m s**-1" }
+      - { name: "VGRD",  level: "10 m above ground",  short_name: "10v",    statistic: "instant",      units: "m s**-1" }
+      - { name: "UGRD",  level: "100 m above ground", short_name: "u",      statistic: "instant",      units: "m s**-1", level_value: 100 }
+      - { name: "VGRD",  level: "100 m above ground", short_name: "v",      statistic: "instant",      units: "m s**-1", level_value: 100 }
+      - { name: "GUST",  level: "surface",            short_name: "gust",   statistic: "instant",      units: "m s**-1" }
+      - { name: "APCP",  level: "surface",            short_name: "tp",     statistic: "period_accum", units: "kg m**-2" }
+      - { name: "DSWRF", level: "surface",            short_name: "sdswrf", statistic: "period_avg",   units: "W m**-2" }
+      - { name: "TCDC",  level: "entire atmosphere",  short_name: "tcc",    statistic: "instant",      units: "%" }
+      - { name: "PRMSL", level: "mean sea level",     short_name: "prmsl",  statistic: "instant",      units: "Pa" }
     endpoints:
       nomads_filter: "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
+      aws_s3_base: "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
       aws_s3_bucket: "noaa-gfs-bdp-pds"
 
 # Canonical target weather model: variable -> source field mapping + target unit.
