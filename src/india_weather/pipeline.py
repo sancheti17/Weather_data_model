@@ -32,6 +32,10 @@ def run(config_path=DEFAULT_CONFIG_PATH,*,ingest=True,strict=False):
     frames=[x for x in [ed,gd] if not x.empty]
     if not frames: raise RuntimeError("No Bronze files found; ingest data first")
     grid=pd.concat(frames,ignore_index=True,sort=False)
+    # State-specific Bronze crops overlap geographically; retain one fact per
+    # source/run/valid-hour/grid-cell before building Silver.
+    dedup=[c for c in ["source","product","run_time_utc","valid_time_utc","version","lat","lon"] if c in grid]
+    grid=grid.drop_duplicates(dedup,keep="last")
     grid["valid_time_utc"]=pd.to_datetime(grid.valid_time_utc,utc=True)
     grid=grid[(grid.valid_time_utc>=st.start_utc)&(grid.valid_time_utc<=st.end_utc)].copy()
     _write(grid,processed/"silver"/"grid_weather.parquet")
