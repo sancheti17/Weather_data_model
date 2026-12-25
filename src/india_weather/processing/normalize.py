@@ -1,6 +1,7 @@
 """Canonicalize ERA5 NetCDF and GFS GRIB2 into hourly grid-level Silver records."""
 from __future__ import annotations
 import json
+import re
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -8,6 +9,13 @@ from india_weather.utils.exceptions import ProcessingError
 
 ERA_NAMES={"2m_temperature":"t2m_k","2m_dewpoint_temperature":"td2m_k","10m_u_component_of_wind":"u10_ms","10m_v_component_of_wind":"v10_ms","100m_u_component_of_wind":"u100_ms","100m_v_component_of_wind":"v100_ms","instantaneous_10m_wind_gust":"gust_ms","total_precipitation":"_tp_accum_m","surface_solar_radiation_downwards":"_ssrd_accum_jm2","total_cloud_cover":"_tcc_frac","mean_sea_level_pressure":"_msl_pa"}
 GFS_NAMES={"2t":"t2m_k","2d":"td2m_k","2r":"rh_pct","10u":"u10_ms","10v":"v10_ms","u":"u100_ms","v":"v100_ms","100u":"u100_ms","100v":"v100_ms","gust":"gust_ms","tp":"precip_mm","sdswrf":"ssrd_wm2","avg_sdswrf":"ssrd_wm2","tcc":"tcc_pct","prmsl":"_msl_pa"}
+
+def _step_range_hours(step_range):
+    """Return duration encoded by a GRIB stepRange such as '114-120'."""
+    match=re.search(r'(\\d+)\\s*-\\s*(\\d+)',str(step_range or ''))
+    if not match: return None
+    start,end=int(match.group(1)),int(match.group(2))
+    return end-start if end>start else None
 
 def _rh(t,td):
     return (100*np.exp((17.625*td)/(243.04+td)-(17.625*t)/(243.04+t))).clip(0,100)
@@ -86,10 +94,18 @@ def normalize_gfs(raw_path,*,run_time_utc=None,variables=None):
             try:
                 short=str(eccodes.codes_get(gid,"shortName")); level=int(eccodes.codes_get(gid,"level") or 0)
                 name=GFS_NAMES.get(short)
+                step_range=None
+                try: step_range=eccodes.codes_get(gid,"stepRange")
+                except Exception: pass
                 if name in ("u100_ms","v100_ms") and level!=100: name=None
                 if name in ("u10_ms","v10_ms") and level!=10: name=None
                 if name is None: continue
                 vals=eccodes.codes_get_values(gid); lats=eccodes.codes_get_array(gid,"latitudes"); lons=eccodes.codes_get_array(gid,"longitudes")
+                if name=="precip_mm":
+                    duration=_step_range_hours(step_range)
+                    if duration is None:
+                        raise ProcessingError(f"Cannot determine GFS APCP accumulation duration from stepRange={step_range!r} in {p}")
+                    vals=np.asarray(vals,dtype="float64")/duration
                 for y,x,v in zip(lats,lons,vals): cells.setdefault((round(float(y),6),round(float(x),6)),{})[name]=float(v)
             finally: eccodes.codes_release(gid)
     if not cells: raise ProcessingError(f"No recognized GFS messages in {p}")
