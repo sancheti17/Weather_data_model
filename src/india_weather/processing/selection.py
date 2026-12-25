@@ -3,7 +3,7 @@ import pandas as pd
 
 def select_forecast_latest_as_of(forecast_rows,*,as_of_utc):
     if forecast_rows is None or forecast_rows.empty: return pd.DataFrame()
-    d=forecast_rows[forecast_rows.product.eq("forecast")].copy()
+    d=forecast_rows[forecast_rows["product"].eq("forecast")].copy()
     cutoff=pd.to_datetime(as_of_utc,utc=True)
     d=d[pd.to_datetime(d.run_time_utc,utc=True)<=cutoff]
     if "ingested_at_utc" in d:
@@ -16,7 +16,7 @@ def select_forecast_latest_as_of(forecast_rows,*,as_of_utc):
 
 def select_reanalysis_best(reanalysis_rows,*,prefer="era5_final"):
     if reanalysis_rows is None or reanalysis_rows.empty: return pd.DataFrame()
-    d=reanalysis_rows[reanalysis_rows.product.eq("reanalysis")].copy()
+    d=reanalysis_rows[reanalysis_rows["product"].eq("reanalysis")].copy()
     if d.empty: return d
     rank={prefer:0,"era5_final":0,"era5t":1,"unknown":2}
     d["_rank"]=d.version.map(rank).fillna(3)
