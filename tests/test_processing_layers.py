@@ -2,7 +2,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from india_weather.processing.normalize import finalize_era5_accumulations, interpolate_point_weather, normalize_era5, _step_range_hours
+from india_weather.processing.normalize import finalize_era5_accumulations, interpolate_point_weather, normalize_era5, normalize_gfs, _step_range_hours
 from india_weather.processing.aggregate import aggregate_to_districts
 from india_weather.processing.selection import select_forecast_latest_as_of, select_reanalysis_best
 
@@ -102,3 +102,33 @@ def test_era5_native_short_names_normalize_to_canonical_fields(tmp_path):
     assert frame.wind10m_ms.iloc[0]==pytest.approx(5.0)
     assert frame.tcc_pct.iloc[0]==pytest.approx(50.0)
     assert frame.msl_hpa.iloc[0]==pytest.approx(1013.25)
+
+
+def test_gfs_apcp_period_accumulation_becomes_hourly_rate(tmp_path, monkeypatch):
+    import json
+    import sys
+    from types import SimpleNamespace
+    calls={"read":0}
+    def next_message(_stream):
+        calls["read"]+=1
+        return "gid" if calls["read"]==1 else None
+    fake=SimpleNamespace(
+        codes_grib_new_from_file=next_message,
+        codes_get=lambda gid,key: {"shortName":"tp","level":0,"stepRange":"120-123"}[key],
+        codes_get_values=lambda gid:[6.0,3.0],
+        codes_get_array=lambda gid,key: [20.0,20.25] if key=="latitudes" else [75.0,75.0],
+        codes_release=lambda gid:None,
+    )
+    monkeypatch.setitem(sys.modules,"eccodes",fake)
+    path=tmp_path/"gfs.grib2"
+    path.write_bytes(b"fake-grib")
+    sidecar=path.with_name(path.name+".meta.json")
+    sidecar.write_text(json.dumps({
+        "initialization_time_utc":"2026-04-01T00:00:00Z",
+        "forecast_lead_hours":123,
+        "valid_time_utc":"2026-04-06T03:00:00Z",
+        "ingestion_timestamp_utc":"2026-04-01T01:00:00Z",
+        "state":{"code":"MH"},
+    }))
+    result=normalize_gfs(path)
+    assert result.precip_mm.tolist()==pytest.approx([2.0,1.0])
