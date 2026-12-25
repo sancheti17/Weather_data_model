@@ -1,0 +1,61 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Credentials / secrets (NEVER commit) ---
+.env
+.env.*
+!.env.example
+.cdsapirc
+*.pem
+*.key
+credentials.json
+secrets/
+
+# --- Project data (large / regenerable / sensitive) ---
+data/raw/
+data/processed/
+data/external/
+*.nc
+*.grib
+*.grib2
+*.grb2
+*.idx
+*.zarr/
+*.parquet
+*.feather
+
+# --- Logs & runtime artifacts ---
+logs/
+*.log
+
+# --- Notebooks/checkpoints ---
+.ipynb_checkpoints/
+
+# --- Testing/cache ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/

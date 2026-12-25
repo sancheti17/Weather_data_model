@@ -1,0 +1,135 @@
+# India Weather Intelligence Platform - central configuration
+# All times are UTC unless noted. This file is the single source of truth for
+# scope, sources, and processing settings. Secrets must NOT go here (use .env).
+
+project:
+  name: "india-weather-intelligence-platform"
+  timezone_display: "Asia/Kolkata"   # for reporting only; storage is UTC
+
+scope:
+  # Three Indian states in scope for this assignment.
+  states:
+    - name: "Maharashtra"
+      code: "MH"
+      lgd_state_code: "27"
+      bbox: { north: 22.10, west: 72.60, south: 15.60, east: 80.90 } # padded for edge districts
+    - name: "Goa"
+      code: "GA"
+      lgd_state_code: "30"
+      bbox: { north: 15.85, west: 73.60, south: 14.75, east: 74.50 }
+    - name: "Sikkim"
+      code: "SK"
+      lgd_state_code: "11"
+      bbox: { north: 28.15, west: 88.00, south: 27.00, east: 88.95 }
+
+  # 7-day analysis window (inclusive of start/end hours). Example window;
+  # change as needed. Format: ISO-8601 UTC.
+  time_window:
+    start_utc: "2026-04-01T00:00:00Z"
+    end_utc: "2026-04-07T23:00:00Z"
+    frequency: "1h"
+
+sources:
+  era5:
+    enabled: true
+    provider: "copernicus_cds"
+    dataset: "reanalysis-era5-single-levels"
+    product_type: "reanalysis"        # ERA5T (preliminary) may be served automatically for recent dates
+    format: "netcdf"
+    grid_resolution_deg: 0.25
+    # Variables mapped to the power-demand/supply use case (see README for mapping).
+    variables:
+      - "2m_temperature"
+      - "2m_dewpoint_temperature"
+      - "10m_u_component_of_wind"
+      - "10m_v_component_of_wind"
+      - "100m_u_component_of_wind"
+      - "100m_v_component_of_wind"
+      - "instantaneous_10m_wind_gust"
+      - "total_precipitation"
+      - "surface_solar_radiation_downwards"
+      - "total_cloud_cover"
+      - "mean_sea_level_pressure"
+    # ERA5T (preliminary) can be revised to final ERA5 ~2-3 months later.
+    revision_policy:
+      accept_preliminary: true
+      preliminary_label: "era5t"
+      final_label: "era5_final"
+      prefer: "era5_final"
+
+  gfs:
+    enabled: true
+    provider: "noaa_ncep"
+    product: "gfs_0p25"
+    format: "grib2"
+    grid_resolution_deg: 0.25
+    # Forecast cycles (UTC) to capture "forecast at the time".
+    cycles_utc: [0, 6, 12, 18]
+    # Hourly forecast steps to fetch per run (cover the 7-day window).
+    forecast_hours:
+      start: 0
+      end: 168
+      step: 1
+    # Subset of variables (GRIB short names / levels) relevant to power.
+    variables:
+      - { name: "TMP", level: "2 m above ground" }
+      - { name: "DPT", level: "2 m above ground" }
+      - { name: "RH",  level: "2 m above ground" }
+      - { name: "UGRD", level: "10 m above ground" }
+      - { name: "VGRD", level: "10 m above ground" }
+      - { name: "UGRD", level: "100 m above ground" }
+      - { name: "VGRD", level: "100 m above ground" }
+      - { name: "GUST", level: "surface" }
+      - { name: "APCP", level: "surface" }
+      - { name: "DSWRF", level: "surface" }
+      - { name: "TCDC", level: "entire atmosphere" }
+      - { name: "PRMSL", level: "mean sea level" }
+    endpoints:
+      nomads_filter: "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
+      aws_s3_bucket: "noaa-gfs-bdp-pds"
+
+geography:
+  # Public district/state boundaries (DataMeet / LGD-aligned GeoJSON recommended).
+  source: "datameet_lgd"
+  boundary_file: "data/external/india_districts.geojson"   # user-provided download
+  state_boundary_file: "data/external/india_states.geojson"
+  id_field: "district_lgd_code"
+  name_field: "district_name"
+  state_id_field: "state_lgd_code"
+  state_name_field: "state_name"
+  crs: "EPSG:4326"
+  # Equal-area CRS used for area-weighted aggregation (India).
+  area_crs: "EPSG:7755"
+
+processing:
+  aggregation:
+    method: "area_weighted"          # area_weighted | nearest
+    nearest_fallback: true           # for very small districts with no cell intersection
+    min_coverage_fraction: 0.0       # flag if weighted coverage below this
+    wind_aggregation: "vector_mean"  # average u/v components, then recompute speed/dir
+
+  forecast_selection:
+    # How to resolve overlapping forecast runs for the same valid hour.
+    strategy: "latest_as_of"         # latest_as_of | fixed_lead
+    fixed_lead_hours: 24             # used when strategy=fixed_lead
+
+  reanalysis_selection:
+    # How to resolve revised reanalysis (ERA5T vs final).
+    prefer: "era5_final"
+
+  output:
+    format: "parquet"                # parquet | csv
+    partition_by: ["source", "product", "state_code"]
+
+storage:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  external_dir: "data/external"
+
+logging:
+  level: "INFO"                      # DEBUG | INFO | WARNING | ERROR
+  log_dir: "logs"
+  file_name: "india_weather.log"
+  rotate_mb: 10
+  backup_count: 5
+  console: true
