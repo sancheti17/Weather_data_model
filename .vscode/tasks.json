@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "pytest",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "pytest", "-q"],
+      "options": { "cwd": "${workspaceFolder}", "env": { "PYTHONPATH": "${workspaceFolder}/src" } },
+      "problemMatcher": []
+    },
+    {
+      "label": "silver --dry-run",
+      "type": "shell",
+      "command": "python",
+      "args": ["-m", "india_weather.processing.silver", "--dry-run"],
+      "options": { "cwd": "${workspaceFolder}", "env": { "PYTHONPATH": "${workspaceFolder}/src" } },
+      "problemMatcher": []
+    },
+    {
+      "label": "gold --dry-run",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "-m", "india_weather.geospatial.pipeline", "--dry-run",
+        "--district-boundaries", "data/external/india_districts.geojson"
+      ],
+      "options": { "cwd": "${workspaceFolder}", "env": { "PYTHONPATH": "${workspaceFolder}/src" } },
+      "problemMatcher": []
+    }
+  ]
+}
