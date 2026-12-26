@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:34,000
+India Weather Intelligence Platform
+Weather models don't give us districts — they give us grids. Power, solar and wind planning need hourly weather for every district in Maharashtra, Goa and Sikkim, from two very different sources: ERA5 reanalysis for history, and NOAA GFS forecasts — where the same valid hour is forecast many times, and early data gets revised later. This project builds that trustworthy product: Bronze raw archive, standardized Silver grids, and Gold district/state weather for 168 hours, 1–7 April 2026.
+
+2
+00:00:34,000 --> 00:01:04,000
+Architecture: Bronze → Silver → Gold
+Medallion architecture. Bronze stores original files immutably with SHA-256 checksums — nothing is ever overwritten. Silver standardizes units, timestamps and accumulations per grid cell. Gold aggregates to districts and states with exact area weights. The canonical grain everywhere is geography × valid time × source × run time × version, so preliminary ERA5T and later final ERA5 coexist, and every forecast run is kept for audit.
+
+3
+00:01:04,000 --> 00:01:28,090
+Configuration is the contract
+One YAML file is the single source of truth — states and bounding boxes, the 7-day UTC window, target variables, and storage paths. Environment variables override it; secrets never live here. Change the window or states in one place and every layer follows. Here is the live config: three states, 168 expected hours.
+
+4
+00:01:28,090 --> 00:01:59,909
+Bronze: real NOAA GFS, idempotent
+GFS comes from NOAA — NOMADS for recent runs, AWS S3 byte-range requests for history, with automatic fallback. Ten 00-UTC runs cover the window at hourly steps to f120, then 3-hourly. Every file gets a sidecar with its checksum, so re-running downloads nothing twice. ERA5 mirrors this per-day from Copernicus, version-scoped so ERA5T and final ERA5 never overwrite each other. This is the live dry-run plan — no download needed.
+
+5
+00:01:59,909 --> 00:02:33,909
+Silver: standardization & the accumulation trap
+This is where naive pipelines silently corrupt data. ERA5 precipitation is metres accumulated over the hour ending at valid time; its radiation is joules per square metre — divide by 3600 for watts. GFS precipitation is a period accumulation: 12 mm over hours 114–120 is 2 mm per hour, not 12 — while GFS radiation is already an averaged flux. We classify each field's interval from its GRIB step metadata before converting, keep raw values and units beside every standardized value, and flag — never interpolate — missing or invalid cells.
+
+6
+00:02:33,909 --> 00:03:07,909
+Geospatial Gold: area weighting done right
+Grid centres become cells, intersected with district polygons in EPSG:7755, an equal-area CRS for India — areas in square kilometres, never degrees. District weather is the intersection-weighted mean; wind is averaged as U/V components and only then turned into speed and direction. Coastal cell parts outside the land polygon contribute nothing. Districts smaller than a cell are flagged, and a district with no intersecting cell falls back to the nearest centre — explicitly flagged, never silently zero-filled. Coverage validation proves every district has all its hours.
+
+7
+00:03:07,909 --> 00:03:39,272
+Reliability views + live tests
+Because all runs are retained, two deterministic views answer the audit questions: 'what was the forecast at the time' — the latest run at or before a given moment — and 'best reanalysis' — final ERA5 preferred over ERA5T. Everything is covered by offline tests using synthetic NetCDF and real ecCodes GRIB fixtures, so this demo is reproducible without downloading a thing. Running the geospatial and transformation tests now.
+
+8
+00:03:39,272 --> 00:04:08,363
+Close: limitations & next steps
+Honest limitations: 0.25-degree grids smooth urban heat and terrain effects — Sikkim needs elevation-aware downscaling next; boundaries must be dropped in and versioned; and the top-level pipeline orchestrator is still a scaffold — today the layers run as the three CLIs shown. The data model, weights artifact and validation scaffolding mean orchestration, station bias-correction and a query API slot in without redesign. Thank you.
