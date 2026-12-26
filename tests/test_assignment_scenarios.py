@@ -16,8 +16,10 @@ def test_late_arrival_is_excluded_from_earlier_asof_view():
       {"geo_type":"state","geo_id":"MH","valid_time_utc":"2026-04-03T00:00Z","product":"forecast","run_time_utc":"2026-04-01T00:00Z","lead_hours":48,"ingested_at_utc":"2026-04-03T02:00Z"}])
     early=select_forecast_latest_as_of(frame,as_of_utc="2026-04-02T12:00Z")
     late=select_forecast_latest_as_of(frame,as_of_utc="2026-04-03T12:00Z")
-    assert str(early.iloc[0].run_time_utc)=="2026-04-02T00:00Z"
-    assert str(late.iloc[0].run_time_utc)=="2026-04-02T00:00Z"
+    # Canonical selection normalizes run_time_utc to tz-aware Timestamps;
+    # compare instants rather than string formatting.
+    assert pd.Timestamp(early.iloc[0].run_time_utc)==pd.Timestamp("2026-04-02T00:00Z")
+    assert pd.Timestamp(late.iloc[0].run_time_utc)==pd.Timestamp("2026-04-02T00:00Z")
 
 def test_scenario_runner_generates_report(tmp_path):
     report=build(str(tmp_path))

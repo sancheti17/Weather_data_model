@@ -544,6 +544,17 @@ def _validate_processing(raw: Mapping[str, Any]) -> None:
         raise ConfigValidationError("'processing.aggregation.min_coverage_fraction' must be between 0 and 1")
     if aggregation.get("wind_aggregation") != "vector_mean":
         raise ConfigValidationError("'processing.aggregation.wind_aggregation' must be 'vector_mean'")
+    for key in ("low_coverage_threshold",):
+        if key in aggregation:
+            value = aggregation[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not (0 <= value <= 1):
+                raise ConfigValidationError(f"'processing.aggregation.{key}' must be between 0 and 1")
+    if "nearest_fallback_max_distance_km" in aggregation:
+        value = aggregation["nearest_fallback_max_distance_km"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+            raise ConfigValidationError(
+                "'processing.aggregation.nearest_fallback_max_distance_km' must be positive"
+            )
 
     forecast = processing.get("forecast_selection")
     if not isinstance(forecast, dict):

@@ -1,0 +1,58 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Silver build (dry-run)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "india_weather.processing.silver",
+      "args": ["--dry-run"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "${workspaceFolder}/src" }
+    },
+    {
+      "name": "Silver build (GFS, MH)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "india_weather.processing.silver",
+      "args": ["--source", "GFS", "--state", "MH"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "${workspaceFolder}/src" }
+    },
+    {
+      "name": "Gold geospatial build",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "india_weather.geospatial.pipeline",
+      "args": [
+        "--district-boundaries", "data/external/india_districts.geojson",
+        "--state", "MH,GA,SK"
+      ],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "${workspaceFolder}/src" }
+    },
+    {
+      "name": "GFS ingestion (plan only)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "india_weather.ingestion.gfs_ingestor",
+      "args": ["--dry-run", "--states", "MH", "--max-lead", "6"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "${workspaceFolder}/src" }
+    },
+    {
+      "name": "Pytest (all)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONPATH": "${workspaceFolder}/src" }
+    }
+  ]
+}

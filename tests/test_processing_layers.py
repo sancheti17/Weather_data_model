@@ -93,42 +93,52 @@ def test_era5_native_short_names_normalize_to_canonical_fields(tmp_path):
         },
         coords={"valid_time":times,"latitude":[20.0],"longitude":[75.0]},
     )
+    # Canonical Silver schema (latitude/longitude, raw_* retention) supersedes
+    # the legacy lat/lon + _tp_accum_m schema; units are required by the
+    # canonical reader (cloud cover fraction vs percent cannot be guessed).
+    for _var, _units in [("t2m", "K"), ("d2m", "K"), ("tp", "m"), ("ssrd", "J m**-2"),
+                         ("u10", "m s**-1"), ("v10", "m s**-1"), ("tcc", "(0 - 1)"), ("msl", "Pa")]:
+        ds[_var].attrs["units"] = _units
     path=tmp_path/"era5.nc"
     ds.to_netcdf(path)
     frame=normalize_era5(path)
     assert frame.t2m_c.iloc[0]==pytest.approx(20.0)
     assert frame.rh_pct.iloc[0]>0
-    assert frame["_tp_accum_m"].iloc[1]==pytest.approx(0.003)
+    assert frame["raw_precip"].iloc[1]==pytest.approx(0.003)
     assert frame.wind10m_ms.iloc[0]==pytest.approx(5.0)
     assert frame.tcc_pct.iloc[0]==pytest.approx(50.0)
     assert frame.msl_hpa.iloc[0]==pytest.approx(1013.25)
 
 
-def test_gfs_apcp_period_accumulation_becomes_hourly_rate(tmp_path, monkeypatch):
-    import json
-    import sys
-    from types import SimpleNamespace
-    calls={"read":0}
-    def next_message(_stream):
-        calls["read"]+=1
-        return "gid" if calls["read"]==1 else None
-    fake=SimpleNamespace(
-        codes_grib_new_from_file=next_message,
-        codes_get=lambda gid,key: {"shortName":"tp","level":0,"stepRange":"120-123"}[key],
-        codes_get_values=lambda gid:[6.0,3.0],
-        codes_get_array=lambda gid,key: [20.0,20.25] if key=="latitudes" else [75.0,75.0],
-        codes_release=lambda gid:None,
-    )
-    monkeypatch.setitem(sys.modules,"eccodes",fake)
-    path=tmp_path/"gfs.grib2"
-    path.write_bytes(b"fake-grib")
-    sidecar=path.with_name(path.name+".meta.json")
-    sidecar.write_text(json.dumps({
-        "initialization_time_utc":"2026-04-01T00:00:00Z",
-        "forecast_lead_hours":123,
-        "valid_time_utc":"2026-04-06T03:00:00Z",
-        "ingestion_timestamp_utc":"2026-04-01T01:00:00Z",
-        "state":{"code":"MH"},
-    }))
-    result=normalize_gfs(path)
-    assert result.precip_mm.tolist()==pytest.approx([2.0,1.0])
+def test_gfs_apcp_period_accumulation_becomes_hourly_rate(tmp_path):
+    # Canonical reader uses cfgrib over a real ecCodes-encoded GRIB2 message
+    # (the legacy fake-eccodes monkeypatch targeted the old direct reader).
+    # A 120-123 stepRange APCP of 6 kg/m2 over the period -> 2 mm/hr.
+    import eccodes
+    import numpy as np
+
+    gid = eccodes.codes_grib_new_from_samples("regular_ll_sfc_grib2")
+    try:
+        eccodes.codes_set(gid, "Ni", 2)
+        eccodes.codes_set(gid, "Nj", 2)
+        eccodes.codes_set(gid, "latitudeOfFirstGridPointInDegrees", 20.25)
+        eccodes.codes_set(gid, "latitudeOfLastGridPointInDegrees", 20.0)
+        eccodes.codes_set(gid, "longitudeOfFirstGridPointInDegrees", 75.0)
+        eccodes.codes_set(gid, "longitudeOfLastGridPointInDegrees", 75.25)
+        eccodes.codes_set(gid, "dataDate", 20260406)
+        eccodes.codes_set(gid, "dataTime", 300)
+        eccodes.codes_set(gid, "productDefinitionTemplateNumber", 8)
+        eccodes.codes_set(gid, "typeOfStatisticalProcessing", 1)
+        eccodes.codes_set(gid, "forecastTime", 0)
+        eccodes.codes_set(gid, "stepRange", "120-123")
+        eccodes.codes_set(gid, "shortName", "tp")
+        eccodes.codes_set(gid, "paramId", 228228)
+        eccodes.codes_set_values(gid, np.array([6.0, 3.0, 6.0, 3.0]))
+        payload = eccodes.codes_get_message(gid)
+    finally:
+        eccodes.codes_release(gid)
+    path = tmp_path / "gfs.grib2"
+    path.write_bytes(payload)
+    result = normalize_gfs(path, run_time_utc="2026-04-01T00:00:00Z")
+    assert sorted(result["precip_mm_hr"].tolist()) == pytest.approx([1.0, 1.0, 2.0, 2.0])
+    assert result["precip_accum_hours"].iloc[0] == pytest.approx(3.0)
