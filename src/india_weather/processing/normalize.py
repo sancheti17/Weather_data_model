@@ -518,12 +518,17 @@ def normalize_gfs(
     metadata: Mapping[str, Any] | None = None,
     version: str | None = None,
     ingested_at_utc: Any = None,
+    variables: Any = None,
 ) -> pd.DataFrame:
     """Normalize a GFS Bronze GRIB2 file to standardized hourly grid rows.
 
     ``run_time_utc`` overrides the initialization time in the Bronze sidecar /
     GRIB ``time`` coordinate.
     """
+    # ``variables`` accepted for compatibility with the legacy pipeline
+    # signature (src/india_weather/pipeline.py); variable selection happens
+    # at Bronze ingestion time, so it is not re-applied here.
+    _ = variables
     meta = _load_sidecar(raw_path, metadata)
     init = run_time_utc or meta.get("initialization_time_utc")
     bundle = read_gfs(raw_path, run_time_utc=init)
@@ -531,3 +536,127 @@ def normalize_gfs(
         bundle, metadata=meta, version=version or "gfs_oper",
         ingested_at_utc=ingested_at_utc,
     )
+
+
+# ---------------------------------------------------------------------------
+# Compatibility helpers (legacy pipeline API from main, PR #6)
+#
+# The canonical Silver schema above (latitude/longitude, raw_* retention,
+# 45 columns) supersedes the legacy ``lat``/``lon`` + ``_tp_accum_m`` schema.
+# These helpers keep the legacy entry points working on generic frames:
+#   - ``_step_range_hours``: duration parser returning None when unknown.
+#   - ``finalize_era5_accumulations``: differences *legacy* cumulative
+#     ``_tp_accum_m`` / ``_ssrd_accum_jm2`` columns when present; canonical
+#     frames (already hourly totals) pass through deduped/sorted unchanged.
+#   - ``interpolate_point_weather``: bilinear point interpolation over
+#     ``lat``/``lon`` or ``latitude``/``longitude`` grid frames.
+# ---------------------------------------------------------------------------
+
+
+def _step_range_hours(step_range: Any) -> float | None:
+    """Return the duration in hours encoded by a GRIB stepRange, else None."""
+    from india_weather.processing.transforms import parse_step_range
+
+    if step_range is None or (isinstance(step_range, float) and np.isnan(step_range)):
+        return None
+    try:
+        _start, duration, _unit = parse_step_range(str(step_range))
+    except ProcessingError:
+        return None
+    return float(duration) if duration and duration > 0 else None
+
+
+def finalize_era5_accumulations(frame: pd.DataFrame) -> pd.DataFrame:
+    """Difference legacy cumulative ERA5 columns into hourly rates.
+
+    Only applies when ``_tp_accum_m`` / ``_ssrd_accum_jm2`` columns exist
+    (legacy schema). Canonical Silver frames carry already-converted hourly
+    totals and are returned deduplicated/sorted without differencing.
+    """
+    if frame is None or frame.empty:
+        return frame
+    dkeys = [c for c in ("source", "version", "lat", "lon", "latitude", "longitude",
+                         "valid_time_utc") if c in frame.columns]
+    d = frame.drop_duplicates(dkeys, keep="last") if dkeys else frame.copy()
+    sort_cols = [c for c in ("source", "version", "lat", "lon", "latitude", "longitude",
+                             "valid_time_utc") if c in d.columns]
+    if sort_cols:
+        d = d.sort_values(sort_cols).copy()
+    groups = [c for c in ("source", "version", "lat", "lon", "latitude", "longitude")
+              if c in d.columns]
+    for col, out, scale in (("_tp_accum_m", "precip_mm", 1000.0),
+                            ("_ssrd_accum_jm2", "ssrd_wm2", 1.0 / 3600.0)):
+        if col not in d.columns:
+            continue
+        delta = d.groupby(groups, dropna=False)[col].diff() if groups else d[col].diff()
+        first = (d.groupby(groups, dropna=False).cumcount().eq(0) if groups
+                 else pd.Series(range(len(d)), index=d.index) == 0)
+        reset = delta.lt(-1e-8)
+        delta.loc[reset] = d.loc[reset, col]
+        delta.loc[first] = np.nan
+        d[out] = delta.clip(lower=0) * scale
+        if "qc_flags" in d.columns:
+            for idx in d.index[reset]:
+                d.at[idx, "qc_flags"] = list(d.at[idx, "qc_flags"] or []) + ["accumulation_reset"]
+        else:
+            d["qc_flags"] = [[] for _ in range(len(d))]
+            for idx in d.index[reset]:
+                d.at[idx, "qc_flags"] = ["accumulation_reset"]
+    return d
+
+
+def interpolate_point_weather(
+    grid: pd.DataFrame, *, latitude: float, longitude: float
+) -> pd.DataFrame:
+    """Bilinearly interpolate grid weather to an arbitrary point.
+
+    Accepts ``lat``/``lon`` or ``latitude``/``longitude`` columns. Rows are
+    grouped by all non-coordinate, non-numeric columns (source, run, valid
+    time, version, …); numeric weather columns are interpolated per group.
+    """
+    if grid is None or grid.empty:
+        raise ProcessingError("Cannot interpolate point weather from an empty grid")
+    lat_col = "lat" if "lat" in grid.columns else "latitude"
+    lon_col = "lon" if "lon" in grid.columns else "longitude"
+    if lat_col not in grid.columns or lon_col not in grid.columns:
+        raise ProcessingError("Grid frame lacks lat/lon (or latitude/longitude) columns")
+    numeric_cols = [
+        c for c in grid.select_dtypes(include=[np.number]).columns
+        if c not in (lat_col, lon_col)
+    ]
+    id_cols = [c for c in grid.columns if c not in numeric_cols and c not in (lat_col, lon_col)]
+    rows: list[dict[str, Any]] = []
+    grouped = grid.groupby(id_cols, dropna=False, sort=False) if id_cols else [((), grid)]
+    for key, grp in grouped:
+        key_tuple = key if isinstance(key, tuple) else (key,)
+        ys = np.sort(grp[lat_col].unique().astype(float))
+        xs = np.sort(grp[lon_col].unique().astype(float))
+        if ys.size < 2 or xs.size < 2:
+            raise ProcessingError("Point interpolation needs at least a 2x2 grid per group")
+        y0 = int(np.searchsorted(ys, latitude).clip(1, ys.size - 1))
+        x0 = int(np.searchsorted(xs, longitude).clip(1, xs.size - 1))
+        y1, x1 = y0 - 1, x0 - 1
+        wy = (latitude - ys[y1]) / (ys[y0] - ys[y1]) if ys[y0] != ys[y1] else 0.0
+        wx = (longitude - xs[x1]) / (xs[x0] - xs[x1]) if xs[x0] != xs[x1] else 0.0
+        wy, wx = float(np.clip(wy, 0.0, 1.0)), float(np.clip(wx, 0.0, 1.0))
+        pivots = {
+            col: grp.pivot_table(index=lat_col, columns=lon_col, values=col, aggfunc="first")
+            for col in numeric_cols
+        }
+        row: dict[str, Any] = dict(zip(id_cols, key_tuple))
+        for col, piv in pivots.items():
+            def _v(yy: float, xx: float) -> float:
+                try:
+                    return float(piv.loc[yy, xx])
+                except Exception:
+                    return np.nan
+
+            vals = np.array([_v(ys[y1], xs[x1]), _v(ys[y1], xs[x0]),
+                             _v(ys[y0], xs[x1]), _v(ys[y0], xs[x0])], dtype="float64")
+            weights = np.array([(1 - wy) * (1 - wx), (1 - wy) * wx, wy * (1 - wx), wy * wx])
+            valid = np.isfinite(vals)
+            row[col] = float(np.sum(vals[valid] * weights[valid]) / np.sum(weights[valid])) if valid.any() and np.sum(weights[valid]) > 0 else np.nan
+        row["latitude"] = float(latitude)
+        row["longitude"] = float(longitude)
+        rows.append(row)
+    return pd.DataFrame(rows)

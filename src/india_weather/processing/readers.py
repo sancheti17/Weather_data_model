@@ -43,6 +43,21 @@ ERA5_VARIABLE_MAP: dict[str, str] = {
     "surface_solar_radiation_downwards": "radiation",
     "total_cloud_cover": "tcc",
     "mean_sea_level_pressure": "msl",
+    # ecCodes-style short names (also produced by some CDS/GRIB-converted
+    # NetCDF exports); units attributes are still required for conversion.
+    "t2m": "t2m",
+    "d2m": "td2m",
+    "2d": "td2m",
+    "u10": "u10",
+    "v10": "v10",
+    "100u": "u100",
+    "100v": "v100",
+    "tp": "precip",
+    "ssrd": "radiation",
+    "sdswrf": "radiation",
+    "tcc": "tcc",
+    "msl": "msl",
+    "gust": "gust",
 }
 
 # (ecCodes shortName, level, typeOfLevel) -> canonical raw key

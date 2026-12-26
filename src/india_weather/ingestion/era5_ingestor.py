@@ -347,7 +347,7 @@ class ERA5Ingestor:
             "month": months,
             "day": days,
             "time": times,
-            "variables": self.configured_variables(),
+            "variable": self.configured_variables(),
             "area": area,
         }
         if legacy_format:
@@ -547,6 +547,9 @@ class ERA5Ingestor:
             self._archive_corrupt(target, reason)
             sidecar.unlink(missing_ok=True)
 
+        # A Bronze payload without provenance is not trusted; archive it before retrying.
+        if target.is_file() and not sidecar.is_file():
+            self._archive_corrupt(target, "missing provenance sidecar")
         part = target.with_name(target.name + ".part")
         if part.exists():
             self._archive_corrupt(part, "leftover partial download")
@@ -631,7 +634,7 @@ class ERA5Ingestor:
                 "hours": int((end - start).total_seconds() // 3600) + 1,
             },
             "request": dict(request),
-            "variables": report["variables"] or list(request["variables"]),
+            "variables": report["variables"] or list(request["variable"]),
             "version": version,
             "version_source": version_source,
             "acquisition_time_utc": acquired,
@@ -739,7 +742,7 @@ class ERA5Ingestor:
                 token in text
                 for token in ("data_format", "download_format", "unexpected", "unknown", "invalid parameter")
             )
-            if status == 400 and looks_like_format_error and "format" in request:
+            if status == 400 and looks_like_format_error and ("data_format" in request or "download_format" in request):
                 legacy = self.build_request(state, start, end, legacy_format=True)
                 legacy_target, legacy_sidecar, legacy_fp = self._target_paths(state, legacy, start, end)
                 log.warning("Retrying ERA5 request with legacy CDS format keys")
