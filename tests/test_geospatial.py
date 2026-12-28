@@ -96,6 +96,21 @@ class TestBoundaries:
         assert set(loaded["state_code"]) == {"MH"}
         assert set(loaded["boundary_version"]) == {"v9"}
 
+    def test_load_state_file_with_geoboundaries_fields(self, tmp_path):
+        # scripts/download_boundaries.py (geoBoundaries gbOpen) state files use
+        # boundary_id/state_code/state_name — regression test for Codespaces run.
+        gdf = gpd.GeoDataFrame(
+            [("MH", "Maharashtra", "IND_MH", _box(72.0, 21.0, 75.0, 22.0))],
+            columns=["state_code", "state_name", "boundary_id", "geometry"],
+            geometry="geometry", crs="EPSG:4326",
+        )
+        path = tmp_path / "india_states.geojson"
+        gdf.to_file(path, driver="GeoJSON")
+        loaded = load_boundaries(path, level="state", boundary_version="gbOpen_2026")
+        assert list(loaded["geo_id"]) == ["IND_MH"]
+        assert list(loaded["geo_name"]) == ["Maharashtra"]
+        assert list(loaded["state_code"]) == ["MH"]
+
     def test_dissolve_states_unions_districts(self):
         states = dissolve_states(make_districts())
         assert list(states["geo_id"]) == ["27"]
