@@ -36,9 +36,9 @@ STATE_NAME_TO_CODE: dict[str, str] = {
     "maharashtra": "MH", "goa": "GA", "sikkim": "SK",
 }
 
-_ID_ALIASES = ("district_lgd_code", "lgd_id", "district_id", "dt_code", "id", "code")
+_ID_ALIASES = ("district_lgd_code", "lgd_id", "district_id", "dt_code", "boundary_id", "id", "code")
 _NAME_ALIASES = ("district_name", "district", "name", "dt_name")
-_STATE_ID_ALIASES = ("state_lgd_code", "state_id", "st_code", "lgd_state_code")
+_STATE_ID_ALIASES = ("state_lgd_code", "state_id", "st_code", "lgd_state_code", "state_code")
 _STATE_NAME_ALIASES = ("state_name", "state", "st_name")
 _STATE_CODE_ALIASES = ("state_code", "st_code_iso", "state_abbr")
 
